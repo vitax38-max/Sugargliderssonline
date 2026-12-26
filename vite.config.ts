@@ -6,7 +6,8 @@ import path from 'path';
 import { defineConfig } from 'vite';
 
 const rootDir = import.meta.dirname;
-const basePath = process.env.VITE_BASE || '/';
+const rawBase = process.env.VITE_BASE || '/';
+const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
 export default defineConfig(() => {
   return {
@@ -50,6 +51,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 6000000,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           runtimeCaching: [
@@ -83,8 +87,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       {
