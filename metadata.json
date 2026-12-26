@@ -1,0 +1,6 @@
+{
+  "name": "Sugar Gliders Online",
+  "description": "3D multiplayer online game starring sugar gliders with physics, minigames, proximity voice chat, and cozy treehouse lobby.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

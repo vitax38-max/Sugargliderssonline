@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#3d7a53" />
+      <stop offset="100%" stop-color="#193324" />
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#f4c15d" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#f4c15d" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <circle cx="256" cy="240" r="190" fill="url(#glow)" />
+  <!-- Patagium gliding wings -->
+  <path d="M98 286 C130 226 198 214 256 226 C314 214 382 226 414 286 C362 318 320 330 256 320 C192 330 150 318 98 286 Z" fill="#8b6240" stroke="#1e241f" stroke-width="10" stroke-linejoin="round" />
+  <path d="M126 284 C156 242 204 236 256 244 C308 236 356 242 386 284 C344 304 308 310 256 304 C204 310 168 304 126 284 Z" fill="#f2e6d0" opacity="0.88" />
+  <!-- Fluffy tail -->
+  <path d="M256 318 C258 364 306 392 356 376 C334 406 278 424 234 402 C210 390 202 356 218 326 Z" fill="#6f4c31" stroke="#1e241f" stroke-width="10" stroke-linejoin="round" />
+  <!-- Ears -->
+  <ellipse cx="192" cy="158" rx="34" ry="44" transform="rotate(-24 192 158)" fill="#8b6240" stroke="#1e241f" stroke-width="10" />
+  <ellipse cx="196" cy="162" rx="18" ry="26" transform="rotate(-24 196 162)" fill="#e8b8a8" />
+  <ellipse cx="320" cy="158" rx="34" ry="44" transform="rotate(24 320 158)" fill="#8b6240" stroke="#1e241f" stroke-width="10" />
+  <ellipse cx="316" cy="162" rx="18" ry="26" transform="rotate(24 316 162)" fill="#e8b8a8" />
+  <!-- Head & body -->
+  <ellipse cx="256" cy="232" rx="84" ry="76" fill="#9c724d" stroke="#1e241f" stroke-width="10" />
+  <ellipse cx="256" cy="252" rx="58" ry="44" fill="#f4e9d6" />
+  <!-- Dark dorsal stripe -->
+  <path d="M256 156 C272 162 276 196 256 214 C236 196 240 162 256 156 Z" fill="#3a2a1e" />
+  <!-- Eyes -->
+  <circle cx="218" cy="222" r="21" fill="#1b1b1d" />
+  <circle cx="211" cy="214" r="7" fill="#ffffff" />
+  <circle cx="294" cy="222" r="21" fill="#1b1b1d" />
+  <circle cx="287" cy="214" r="7" fill="#ffffff" />
+  <!-- Nose & smile -->
+  <ellipse cx="256" cy="248" rx="11" ry="8" fill="#d98982" stroke="#1e241f" stroke-width="4" />
+  <path d="M242 262 Q256 274 270 262" fill="none" stroke="#3a2a1e" stroke-width="6" stroke-linecap="round" />
+  <!-- Leaf accent -->
+  <path d="M256 146 C268 118 298 110 318 122 C304 146 278 154 256 146 Z" fill="#77b865" stroke="#1e241f" stroke-width="7" stroke-linejoin="round" />
+</svg>

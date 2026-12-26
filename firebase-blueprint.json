@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible sugar glider profile for multiplayer rooms and friends lookup.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "friendCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "furColor": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "bellyColor": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "eyeColor": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "pattern": { "type": "string", "enum": ["classic", "frosted", "creamino", "mosaic", "starry"] },
+        "accessory": { "type": "string", "enum": ["none", "leaf", "crown", "scarf", "goggles", "acorn", "cape"] },
+        "earStyle": { "type": "string", "enum": ["pointed", "rounded", "tufted"] },
+        "coins": { "type": "number" },
+        "highScore": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "friendCode", "furColor", "bellyColor", "eyeColor", "pattern", "accessory", "earStyle", "coins", "highScore", "updatedAt"]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Owner-only PII account record isolated from public profiles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "PlayerStats": {
+      "title": "PlayerStats",
+      "description": "Cumulative gameplay statistics for a sugar glider player.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "glidesTotal": { "type": "number" },
+        "fruitsCollected": { "type": "number" },
+        "bubblesPopped": { "type": "number" },
+        "minigamesWon": { "type": "number" },
+        "minigamesPlayed": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "glidesTotal", "fruitsCollected", "bubblesPopped", "minigamesWon", "minigamesPlayed", "updatedAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Saved friend relationship under a user's private friends subcollection.",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "friendCode": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9\\-]+$" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["friendUid", "displayName", "friendCode", "addedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed minigame match result recorded by the player.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "minigame": { "type": "string", "enum": ["glide_race", "hide_seek", "fruit_frenzy", "obstacle_course", "climb_race", "coop_survival", "group_explore"] },
+        "biome": { "type": "string", "enum": ["lobby", "tropical", "nocturnal", "autumn", "snowy"] },
+        "score": { "type": "number" },
+        "won": { "type": "boolean" },
+        "durationSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "minigame", "biome", "score", "won", "durationSec", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{uid}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public glider appearance, display name, friend code, and scores."
+    },
+    "/accounts/{uid}": {
+      "schema": { "$ref": "#/entities/PrivateAccount" },
+      "description": "Private PII account document accessible only by the owner."
+    },
+    "/stats/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerStats" },
+      "description": "Cumulative gameplay statistics per player."
+    },
+    "/accounts/{uid}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "Private friends list subcollection owned by uid."
+    },
+    "/stats/{uid}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Recent minigame match history owned by uid."
+    }
+  }
+}
