@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/game/*.test.ts"
+    "test": "tsx --test src/game/*.test.ts src/net/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -22,6 +22,7 @@
     "express": "^4.21.2",
     "firebase": "^13.5.1",
     "lucide-react": "^0.546.0",
+    "peerjs": "^1.5.5",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "socket.io": "^4.8.4",

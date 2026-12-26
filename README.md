@@ -1,55 +1,40 @@
 # Sugar Gliders Online
 
-Videojuego 3D multijugador online protagonizado por petauros del azúcar (*sugar gliders*), construido con **React 19**, **Three.js**, **Socket.io**, **WebRTC** y **Firebase**. Compatible con PC y móviles (controles multitáctiles) e instalable como **PWA en modo pantalla completa horizontal**.
+Videojuego 3D multijugador online protagonizado por petauros del azúcar (*sugar gliders*), construido con **React 19**, **Three.js**, **PeerJS (WebRTC P2P)** y **Firebase**. Compatible con PC y móviles (controles multitáctiles) e instalable como **PWA en modo pantalla completa horizontal**.
 
-## Características principales
+## Multijugador sin servidor propio (PeerJS · hasta 5 jugadores)
 
-- **Movimiento y cámara 3D**: Primera y tercera persona intercambiables (`V`), caminar, correr (`Shift`), saltar y planear (`Espacio`), escalar troncos, colgarse y desplazarse por ramas y balancearse entre árboles con lianas.
-- **Multijugador en tiempo real**: Salas públicas y privadas con Socket.io, nombres personalizados, gestos, frutas compartibles y sincronización de minijuegos y actividades.
-- **Chat y voz espacial**: Chat de texto, voz de proximidad con audio espacial WebRTC (HRTF) y canal de voz normal de sala (el audio nunca pasa por Firebase).
-- **Casa del Árbol y 5 mapas grandes**: Lobby interactivo (mirador, fogata, columpios, hamacas, ping pong con física real, marimba musical, burbujas, frutas y **ajedrez FIDE completo** online o contra Bot), más bosques Tropical, Nocturno, Otoñal y Nevado.
-- **Personalización física en el lobby**: Cambia pelaje, colores, patrones, ojos, orejas y accesorios tocando o saltando sobre el espejo, tazones de tinte, palanca y percheros.
-- **9 minijuegos jugables**: La Mancha (*Tag*) con bots y sincronización online, Escondite, Balanceo Aéreo, Carrera de Planeo, Recolección de Frutas, Circuito de Obstáculos, Escalada al Gran Árbol, Supervivencia Cooperativa y Exploración Grupal.
-- **PWA horizontal y multitáctil**: Instalable en Android, iOS y escritorio en orientación horizontal, con joystick y botones multitáctiles independientes y pellizco para acercar la cámara.
+El juego funciona **100% desde hosting estático** (sin terminal, sin tarjeta y sin servidores que mantener):
 
-## Requisitos
+- **Salas de hasta 5 jugadores**: públicas (`BOSQUE-1`, `COPA-2`, `SELVA-3`, `LUNA-4`) o privadas con código propio.
+- **Invitación por enlace**: toca **Invitar** en la pestaña **Salas** para copiar un enlace `?sala=CODIGO` y compartirlo con amigos desde el celular.
+- **Chat de texto en tiempo real** y sincronización de movimientos, gestos, frutas compartidas, marimba, Ping Pong, La Mancha (*Tag*) y Ajedrez FIDE.
+- **Voz de proximidad y canal de sala**: audio P2P real mediante **PeerJS + WebRTC** con **audio espacial HRTF** (el volumen baja con la distancia y se oye desde la dirección del jugador). El audio nunca pasa por Firebase.
 
-- **Node.js 22.6+** (para ejecutar `npm start` directamente con `node server.ts`).
-- **npm** (o **bun**).
+## Publicación automática desde GitHub (sin terminal y desde el celular)
 
-## Desarrollo local
+El repositorio ya viene listo para desplegarse **automáticamente** con cualquier push:
 
-```bash
-npm install
-npm run dev
-```
+### Opción 1 — GitHub Pages (gratis, directo en GitHub)
+1. Abre tu repositorio en GitHub -> **Settings** -> **Pages**.
+2. En **Build and deployment -> Source**, elige **GitHub Actions**.
+3. El flujo `.github/workflows/deploy.yml` compila y publica el juego automáticamente en `https://<tu-usuario>.github.io/<tu-repo>/`.
 
-El servidor de desarrollo (Express + Vite + Socket.io) se inicia en `http://localhost:3000`.
+### Opción 2 — Vercel (gratis, sin tarjeta)
+1. Entra en [vercel.com](https://vercel.com), inicia sesión con GitHub y pulsa **Add New -> Project**.
+2. Selecciona este repositorio y pulsa **Deploy** (`vercel.json` ya está configurado).
 
-## Scripts disponibles
+### Opción 3 — Netlify (gratis, sin tarjeta)
+1. Entra en [netlify.com](https://netlify.com), inicia sesión con GitHub y pulsa **Add new site -> Import an existing project**.
+2. Selecciona este repositorio y pulsa **Deploy site** (`netlify.toml` ya está configurado).
 
-- `npm run dev` — Inicia el servidor y la app en modo desarrollo (`tsx server.ts`).
-- `npm run build` — Compila la aplicación web y el Service Worker PWA en `dist/`.
-- `npm start` — Ejecuta el servidor en modo producción (`node server.ts`, usa `PORT` o `3000`).
+## Scripts disponibles (opcional en PC)
+
+- `npm run dev` — Servidor local de desarrollo (`tsx server.ts`).
+- `npm run build` — Compila la aplicación estática y el Service Worker PWA en `dist/`.
 - `npm run lint` — Verifica tipos con TypeScript (`tsc --noEmit`).
-- `npm test` — Ejecuta las pruebas unitarias de física, ping pong y reglas de ajedrez.
+- `npm test` — Ejecuta pruebas unitarias (física, ping pong, ajedrez y salas PeerJS de 5 jugadores).
 
-## Variables de entorno
+## Firebase (opcional para cuentas y amigos)
 
-Copia `.env.example` a `.env` si necesitas definir variables locales:
-
-- `PORT` — Puerto HTTP del servidor en producción (por defecto `3000`).
-- `APP_URL` — URL pública del despliegue.
-- `GEMINI_API_KEY` — Opcional (no requerida para jugar).
-
-## Firebase
-
-La configuración pública de cliente web está en `firebase-applet-config.json` y las reglas de seguridad en `firestore.rules`. Si haces un fork para usar tu propio proyecto de Firebase, reemplaza `firebase-applet-config.json` con la configuración web de tu consola de Firebase, habilita Authentication (Google) y Cloud Firestore, y despliega `firestore.rules`.
-
-## Despliegue desde GitHub
-
-Al incluir un servidor Node.js con Socket.io (`server.ts`), puedes desplegarlo fácilmente desde GitHub en servicios compatibles con Node.js y WebSockets (por ejemplo **Render**, **Railway**, **Fly.io** o un VPS):
-
-- **Comando de build**: `npm install && npm run build`
-- **Comando de inicio**: `NODE_ENV=production npm start`
-- **Puerto**: el servidor toma automáticamente `process.env.PORT`.
+La configuración pública web está en `firebase-applet-config.json` y las reglas en `firestore.rules`. Si haces un fork con tu propio proyecto, reemplaza ese archivo con el de tu consola de Firebase, activa Google Authentication y Firestore, y añade tu dominio publicado en **Authentication -> Settings -> Authorized domains**.

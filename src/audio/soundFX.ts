@@ -5,10 +5,12 @@ export interface MusicTrack {
   src: string;
 }
 
+const ASSET_BASE = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : '/';
+
 export const GAME_MUSIC_TRACKS: MusicTrack[] = [
-  { title: 'Brisa del Dosel', src: '/assets/aistudio/take-1-take-1__3__4853fc96.mp3' },
-  { title: 'Atardecer en la Copa', src: '/assets/aistudio/take-1-take-1__2__dfc9e39b.mp3' },
-  { title: 'Fogata y Estrellas', src: '/assets/aistudio/take-1-take-1__1__7b337920.mp3' },
+  { title: 'Brisa del Dosel', src: `${ASSET_BASE}assets/aistudio/take-1-take-1__3__4853fc96.mp3` },
+  { title: 'Atardecer en la Copa', src: `${ASSET_BASE}assets/aistudio/take-1-take-1__2__dfc9e39b.mp3` },
+  { title: 'Fogata y Estrellas', src: `${ASSET_BASE}assets/aistudio/take-1-take-1__1__7b337920.mp3` },
 ];
 
 class CozyAudioEngine {

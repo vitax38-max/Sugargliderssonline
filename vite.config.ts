@@ -6,9 +6,11 @@ import path from 'path';
 import { defineConfig } from 'vite';
 
 const rootDir = import.meta.dirname;
+const basePath = process.env.VITE_BASE || '/';
 
 export default defineConfig(() => {
   return {
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
@@ -16,7 +18,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['apple-touch-icon.png', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
-          id: '/',
+          id: basePath,
           name: 'Sugar Gliders Online',
           short_name: 'SugarGliders',
           description: 'Juego 3D multijugador online de petauros del azúcar con casa del árbol, minijuegos, personalización física y voz espacial.',
@@ -24,23 +26,23 @@ export default defineConfig(() => {
           background_color: '#182b20',
           display: 'fullscreen',
           orientation: 'landscape',
-          start_url: '/',
-          scope: '/',
+          start_url: basePath,
+          scope: basePath,
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${basePath}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${basePath}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${basePath}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

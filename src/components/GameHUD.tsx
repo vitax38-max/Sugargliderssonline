@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
   Camera,
+  Check,
   ChevronDown,
   ChevronUp,
   Coins,
   Compass,
+  Copy,
   Gamepad2,
   Hand,
   LogOut,
@@ -47,6 +49,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 interface GameHUDProps {
   roomId: string;
+  roomStatusLabel: string;
   rooms: RoomInfo[];
   players: PlayerData[];
   biome: BiomeType;
@@ -92,6 +95,7 @@ interface GameHUDProps {
   onCancelMinigame: () => void;
   onOpenChess: () => void;
   onJoinRoom: (roomId: string, isPrivate?: boolean, roomName?: string) => void;
+  onCopyInvite: () => void;
   onAddFriend: (code: string) => void;
   onRemoveFriend: (friendUid: string) => void;
   onChangeVoiceChannel: (channel: VoiceChannel) => void;
@@ -105,6 +109,7 @@ type DockTab = 'chat' | 'voice' | 'music' | 'rooms' | 'friends' | 'maps' | 'game
 
 export const GameHUD: React.FC<GameHUDProps> = ({
   roomId,
+  roomStatusLabel,
   rooms,
   players,
   biome,
@@ -149,6 +154,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onCancelMinigame,
   onOpenChess,
   onJoinRoom,
+  onCopyInvite,
   onAddFriend,
   onRemoveFriend,
   onChangeVoiceChannel,
@@ -167,6 +173,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const [newRoomName, setNewRoomName] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [friendInput, setFriendInput] = useState('');
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   React.useEffect(() => {
@@ -223,7 +230,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         <div className="hud-surface rounded-xl px-3.5 py-2 pointer-events-auto flex items-center gap-3.5 text-[#f6efe4]">
           <div>
             <div className="text-[11px] font-medium text-[#d4ccb9] tracking-wide">
-              {BIOME_META[biome].shortName} · {roomId} · <span className="tabular-nums">{players.length || 1}</span>
+              {BIOME_META[biome].shortName} · {roomId} · <span className="tabular-nums">{Math.min(5, players.length || 1)}/5</span>
             </div>
             <div className="flex items-center gap-3 mt-0.5">
               <div className="flex items-center gap-1 text-sm font-bold text-[#f4c15d] tabular-nums">
@@ -548,7 +555,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   <span className="w-10 text-right tabular-nums">{Math.round(voiceVolume * 100)}%</span>
                 </div>
                 <p className="text-[11px] text-[#cdc3b0]">
-                  La voz usa WebRTC directo entre jugadores (audio espacial HRTF en proximidad). El audio nunca pasa por Firebase.
+                  Voz P2P directa con <strong>PeerJS + WebRTC</strong> (audio espacial HRTF en proximidad, sin servidor y sin pasar por Firebase).
                 </p>
                 {voiceError && <p className="text-[11px] text-[#f6b19a]">{voiceError}</p>}
               </div>
@@ -624,19 +631,37 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
             {tab === 'rooms' && (
               <div className="space-y-2.5 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-28 overflow-y-auto custom-scroll">
+                <div className="flex items-center justify-between gap-2 bg-black/25 rounded-lg px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[10px] uppercase tracking-wider text-[#f4c15d] font-semibold">Sala actual (PeerJS · Máx. 5)</div>
+                    <div className="text-xs font-semibold truncate">{roomStatusLabel || `${roomId} · ${Math.min(5, players.length || 1)}/5`}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCopyInvite();
+                      setCopiedInvite(true);
+                      window.setTimeout(() => setCopiedInvite(false), 1800);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#4f8f54] hover:bg-[#5ca562] text-white font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    {copiedInvite ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedInvite ? 'Copiado' : 'Invitar'}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-24 overflow-y-auto custom-scroll">
                   {rooms.map((r) => (
                     <button
                       key={r.id}
                       onClick={() => onJoinRoom(r.id, false, r.name)}
-                      className={`p-2.5 rounded-lg text-left border transition cursor-pointer ${
+                      className={`p-2 rounded-lg text-left border transition cursor-pointer ${
                         roomId === r.id
                           ? 'bg-[#366642] border-[#f4c15d]/50'
                           : 'bg-black/25 border-white/10 hover:bg-white/10'
                       }`}
                     >
                       <div className="font-semibold text-[#f6efe4]">{r.name}</div>
-                      <div className="text-[11px] text-[#cfc5b0]">{r.id} · <span className="tabular-nums">{r.playerCount}</span> jugadores</div>
+                      <div className="text-[11px] text-[#cfc5b0]">{r.id} · <span className="tabular-nums">{r.playerCount}/5</span> jugadores</div>
                     </button>
                   ))}
                 </div>

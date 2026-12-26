@@ -1,20 +1,14 @@
-import type { Socket } from 'socket.io-client';
-import type { VoiceChannel } from '../types';
+import type { MediaConnection } from 'peerjs';
+import type { PeerRoomClient } from '../net/peerRoom.ts';
+import type { VoiceChannel } from '../types.ts';
 
 interface PeerAudio {
-  pc: RTCPeerConnection;
+  call: MediaConnection;
   source: MediaStreamAudioSourceNode | null;
   panner: PannerNode;
   gain: GainNode;
   audioEl: HTMLAudioElement;
 }
-
-const RTC_CONFIG: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
 
 export class SpatialVoiceManager {
   private ctx: AudioContext | null = null;
@@ -22,7 +16,8 @@ export class SpatialVoiceManager {
   private localAnalyser: AnalyserNode | null = null;
   private analyserBuf = new Uint8Array(64);
   private peers = new Map<string, PeerAudio>();
-  private socket: Socket | null = null;
+  private room: PeerRoomClient | null = null;
+  private detachCallListener: (() => void) | null = null;
   private channel: VoiceChannel = 'off';
   private muted = true;
   private masterVolume = 0.85;
@@ -35,7 +30,9 @@ export class SpatialVoiceManager {
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AC();
     }
     if (this.ctx.state === 'suspended') {
@@ -44,18 +41,45 @@ export class SpatialVoiceManager {
     return this.ctx;
   }
 
-  attachSocket(socket: Socket) {
-    this.socket = socket;
-    socket.on('voice_signal', async ({ from, signal }) => {
-      if (this.channel === 'off') return;
+  attachPeerRoom(room: PeerRoomClient) {
+    this.detachCallListener?.();
+    this.room = room;
+
+    this.detachCallListener = room.onIncomingCall((call) => {
+      if (this.channel === 'off' || !this.localStream) {
+        // Decline silently if voice is off on this device
+        try {
+          call.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
       try {
-        await this.handleSignal(from, signal);
+        call.answer(this.localStream);
+        this.bindCall(call);
       } catch (err) {
-        console.warn('Voice signal error:', err);
+        console.warn('No se pudo responder la llamada de voz PeerJS:', err);
       }
     });
-    socket.on('player_left', (peerId: string) => {
-      this.removePeer(peerId);
+
+    room.on('player_left', (peerId) => {
+      if (typeof peerId === 'string') {
+        this.removePeer(peerId);
+      }
+    });
+
+    room.on('players_update', (list) => {
+      if (this.channel === 'off' || !this.localStream || !Array.isArray(list)) return;
+      const myId = room.id;
+      list.forEach((p: { id?: string }) => {
+        if (p?.id && p.id !== myId && !this.peers.has(p.id)) {
+          // Tie-break so both peers don't spam simultaneous calls when joining
+          if (!myId || myId < p.id) {
+            this.callPeer(p.id);
+          }
+        }
+      });
     });
   }
 
@@ -65,7 +89,7 @@ export class SpatialVoiceManager {
       this.muted = true;
       this.stopMic();
       this.closeAllPeers();
-      this.socket?.emit('voice_state', { channel: 'off', speaking: false });
+      this.room?.emit('voice_state', { channel: 'off', speaking: false });
       return { ok: true };
     }
 
@@ -79,11 +103,12 @@ export class SpatialVoiceManager {
     this.muted = false;
     this.applyMuteState();
     this.updatePeerRouting();
-    this.socket?.emit('voice_state', { channel, speaking: false });
+    this.room?.emit('voice_state', { channel, speaking: false });
 
-    for (const id of peerIds) {
-      if (!this.peers.has(id)) {
-        await this.createPeer(id, true);
+    const targets = peerIds.length > 0 ? peerIds : (this.room?.getConnectedPeerIds() ?? []);
+    for (const id of targets) {
+      if (id !== this.room?.id && !this.peers.has(id)) {
+        this.callPeer(id);
       }
     }
     return { ok: true };
@@ -95,7 +120,7 @@ export class SpatialVoiceManager {
     if (muted && this.lastSpeaking) {
       this.lastSpeaking = false;
       this.onSpeakingChange?.(false);
-      this.socket?.emit('voice_state', { channel: this.channel, speaking: false });
+      this.room?.emit('voice_state', { channel: this.channel, speaking: false });
     }
   }
 
@@ -107,7 +132,12 @@ export class SpatialVoiceManager {
   }
 
   getState() {
-    return { channel: this.channel, muted: this.muted, volume: this.masterVolume };
+    return {
+      channel: this.channel,
+      muted: this.muted,
+      volume: this.masterVolume,
+      connectedVoicePeers: this.peers.size,
+    };
   }
 
   private applyMuteState() {
@@ -139,7 +169,7 @@ export class SpatialVoiceManager {
       this.applyMuteState();
       return { ok: true };
     } catch {
-      return { ok: false, error: 'Permiso de micrófono denegado. Puedes usar el chat de texto.' };
+      return { ok: false, error: 'Permiso de micrófono denegado. Puedes seguir usando el chat de texto.' };
     }
   }
 
@@ -149,12 +179,24 @@ export class SpatialVoiceManager {
     this.localAnalyser = null;
   }
 
-  private async createPeer(peerId: string, initiator: boolean): Promise<PeerAudio> {
-    const existing = this.peers.get(peerId);
-    if (existing) return existing;
+  private callPeer(remotePeerId: string) {
+    const peer = this.room?.getPeer();
+    if (!peer || !this.localStream || this.peers.has(remotePeerId)) return;
+    try {
+      const call = peer.call(remotePeerId, this.localStream);
+      if (call) this.bindCall(call);
+    } catch (err) {
+      console.warn('Error iniciando llamada de voz PeerJS:', err);
+    }
+  }
+
+  private bindCall(call: MediaConnection) {
+    const peerId = call.peer;
+    if (this.peers.has(peerId)) {
+      this.removePeer(peerId);
+    }
 
     const ctx = this.ensureContext();
-    const pc = new RTCPeerConnection(RTC_CONFIG);
     const panner = ctx.createPanner();
     panner.panningModel = 'HRTF';
     panner.distanceModel = 'inverse';
@@ -167,56 +209,30 @@ export class SpatialVoiceManager {
     panner.connect(gain);
     gain.connect(ctx.destination);
 
-    // Hidden audio element required by Chromium to activate WebRTC remote MediaStream output
+    // Hidden muted audio element required by mobile/Chromium to pump WebRTC audio into Web Audio graph
     const audioEl = document.createElement('audio');
     audioEl.autoplay = true;
-    audioEl.muted = true; // Web Audio graph plays the spatialized output
+    audioEl.muted = true;
+    audioEl.setAttribute('playsinline', 'true');
 
-    const peer: PeerAudio = { pc, source: null, panner, gain, audioEl };
-    this.peers.set(peerId, peer);
+    const entry: PeerAudio = { call, source: null, panner, gain, audioEl };
+    this.peers.set(peerId, entry);
 
-    if (this.localStream) {
-      this.localStream.getTracks().forEach((track) => {
-        pc.addTrack(track, this.localStream!);
-      });
-    }
+    call.on('stream', (remoteStream) => {
+      audioEl.srcObject = remoteStream;
+      audioEl.play().catch(() => {});
+      if (entry.source) entry.source.disconnect();
+      entry.source = ctx.createMediaStreamSource(remoteStream);
+      entry.source.connect(this.channel === 'proximity' ? entry.panner : entry.gain);
+    });
 
-    pc.onicecandidate = (e) => {
-      if (e.candidate) {
-        this.socket?.emit('voice_signal', { to: peerId, signal: { candidate: e.candidate } });
-      }
-    };
+    call.on('close', () => {
+      this.removePeer(peerId);
+    });
 
-    pc.ontrack = (e) => {
-      const stream = e.streams[0];
-      if (!stream) return;
-      peer.audioEl.srcObject = stream;
-      peer.audioEl.play().catch(() => {});
-      if (peer.source) peer.source.disconnect();
-      peer.source = ctx.createMediaStreamSource(stream);
-      peer.source.connect(this.channel === 'proximity' ? peer.panner : peer.gain);
-    };
-
-    if (initiator) {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      this.socket?.emit('voice_signal', { to: peerId, signal: { sdp: offer } });
-    }
-    return peer;
-  }
-
-  private async handleSignal(from: string, signal: { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) {
-    const peer = await this.createPeer(from, false);
-    if (signal.sdp) {
-      await peer.pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-      if (signal.sdp.type === 'offer') {
-        const answer = await peer.pc.createAnswer();
-        await peer.pc.setLocalDescription(answer);
-        this.socket?.emit('voice_signal', { to: from, signal: { sdp: answer } });
-      }
-    } else if (signal.candidate) {
-      await peer.pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
-    }
+    call.on('error', () => {
+      this.removePeer(peerId);
+    });
   }
 
   private updatePeerRouting() {
@@ -265,7 +281,7 @@ export class SpatialVoiceManager {
       });
     }
 
-    // Detect local speaking level
+    // Local speaking activity detection
     if (this.localAnalyser && !this.muted) {
       this.localAnalyser.getByteFrequencyData(this.analyserBuf);
       let sum = 0;
@@ -275,7 +291,7 @@ export class SpatialVoiceManager {
       if (speaking !== this.lastSpeaking) {
         this.lastSpeaking = speaking;
         this.onSpeakingChange?.(speaking);
-        this.socket?.emit('voice_state', { channel: this.channel, speaking });
+        this.room?.emit('voice_state', { channel: this.channel, speaking });
       }
     }
   }
@@ -283,10 +299,14 @@ export class SpatialVoiceManager {
   private removePeer(id: string) {
     const peer = this.peers.get(id);
     if (!peer) return;
+    try {
+      peer.call.close();
+    } catch {
+      // ignore
+    }
     peer.source?.disconnect();
     peer.panner.disconnect();
     peer.gain.disconnect();
-    peer.pc.close();
     peer.audioEl.srcObject = null;
     this.peers.delete(id);
   }
@@ -296,6 +316,8 @@ export class SpatialVoiceManager {
   }
 
   dispose() {
+    this.detachCallListener?.();
+    this.detachCallListener = null;
     this.stopMic();
     this.closeAllPeers();
     this.ctx?.close().catch(() => {});

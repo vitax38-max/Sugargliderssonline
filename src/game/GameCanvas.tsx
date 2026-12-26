@@ -1,7 +1,7 @@
 import React, { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Socket } from 'socket.io-client';
+import type { RealtimeSocketLike } from '../net/peerRoom';
 import type {
   BiomeType,
   ChessState,
@@ -56,7 +56,7 @@ export interface GameCanvasProps {
   gameState: 'title' | 'playing' | 'paused' | 'gameover';
   initialCustomization: Customization;
   displayName: string;
-  socketRef: React.MutableRefObject<Socket | null>;
+  socketRef: React.MutableRefObject<RealtimeSocketLike | null>;
   voiceRef: React.MutableRefObject<SpatialVoiceManager | null>;
   onHUDTick: (snapshot: {
     biome: BiomeType;

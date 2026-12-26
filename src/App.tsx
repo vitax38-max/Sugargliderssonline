@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+import { PeerRoomClient } from './net/peerRoom';
+import { DEFAULT_PUBLIC_ROOMS, MAX_ROOM_PLAYERS, buildInviteUrl, sanitizeRoomCode } from './net/roomLogic';
 import type { User } from 'firebase/auth';
 import {
   auth,
@@ -130,11 +131,26 @@ function MainGame() {
   });
   const [friends, setFriends] = useState<FriendEntry[]>([]);
 
-  const [roomId, setRoomId] = useState('BOSQUE-1');
-  const [rooms, setRooms] = useState<RoomInfo[]>([
-    { id: 'BOSQUE-1', name: 'Claro Principal', isPrivate: false, playerCount: 1, biome: 'lobby', hostName: 'Casa del Árbol' },
-    { id: 'COPA-2', name: 'Refugio del Viento', isPrivate: false, playerCount: 0, biome: 'lobby', hostName: 'Casa del Árbol' },
-  ]);
+  const initialInvitedRoom = (() => {
+    try {
+      const s = new URLSearchParams(window.location.search).get('sala');
+      return s ? sanitizeRoomCode(s) : 'BOSQUE-1';
+    } catch {
+      return 'BOSQUE-1';
+    }
+  })();
+  const [roomId, setRoomId] = useState(initialInvitedRoom);
+  const [roomStatusLabel, setRoomStatusLabel] = useState(`Conectando a ${initialInvitedRoom}...`);
+  const [rooms, setRooms] = useState<RoomInfo[]>(
+    DEFAULT_PUBLIC_ROOMS.map((r) => ({
+      id: r.id,
+      name: r.name,
+      isPrivate: false,
+      playerCount: r.id === initialInvitedRoom ? 1 : 0,
+      biome: 'lobby',
+      hostName: r.id === initialInvitedRoom ? 'Tú' : 'Libre',
+    })),
+  );
   const [players, setPlayers] = useState<PlayerData[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
@@ -183,7 +199,7 @@ function MainGame() {
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const gameRef = useRef<GameControllerHandle>(null);
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<PeerRoomClient | null>(null);
   const voiceRef = useRef<SpatialVoiceManager | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const saveTimerRef = useRef<number | null>(null);
@@ -270,19 +286,37 @@ function MainGame() {
     [],
   );
 
-  // Initialize Socket.io multiplayer + WebRTC voice manager
+  // Initialize PeerJS P2P 5-player room transport + WebRTC spatial voice manager
   useEffect(() => {
-    const socket = io({ autoConnect: true, reconnectionAttempts: 8 });
-    socketRef.current = socket;
+    const room = new PeerRoomClient();
+    socketRef.current = room;
 
     const voice = new SpatialVoiceManager(() => {});
-    voice.attachSocket(socket);
+    voice.attachPeerRoom(room);
     voiceRef.current = voice;
 
-    socket.on('room_joined', (data) => {
+    const unsubStatus = room.onStatusChange((status, detail) => {
+      if (detail) setRoomStatusLabel(detail);
+      else if (status === 'idle') setRoomStatusLabel('Listo para conectar');
+    });
+
+    room.on('room_full', (raw) => {
+      const info = raw as { roomId?: string; maxPlayers?: number };
+      showToast(`La sala ${info?.roomId || ''} está llena (máx. ${info?.maxPlayers || MAX_ROOM_PLAYERS} jugadores). Crea una sala privada.`);
+    });
+
+    room.on('room_joined', (raw) => {
+      const data = raw as {
+        roomId: string;
+        players?: PlayerData[];
+        rooms?: RoomInfo[];
+        chat?: ChatMessage[];
+        pingPong?: PingPongState;
+        chess?: ChessState;
+      };
       setRoomId(data.roomId);
       setPlayers(data.players || []);
-      setRooms(data.rooms || []);
+      if (data.rooms) setRooms(data.rooms);
       setChatMessages(data.chat || []);
       if (data.pingPong) {
         setPingPong(data.pingPong);
@@ -292,18 +326,20 @@ function MainGame() {
         setChess(data.chess);
         gameRef.current?.syncChessFromServer(data.chess);
       }
-      gameRef.current?.syncRemotePlayers(data.players || [], socket.id || '');
+      gameRef.current?.syncRemotePlayers(data.players || [], room.id || '');
     });
 
-    socket.on('rooms_update', (list: RoomInfo[]) => setRooms(list));
-    socket.on('players_update', (list: PlayerData[]) => {
-      setPlayers(list);
-      gameRef.current?.syncRemotePlayers(list, socket.id || '');
+    room.on('rooms_update', (list) => setRooms(list as RoomInfo[]));
+    room.on('players_update', (list) => {
+      const arr = list as PlayerData[];
+      setPlayers(arr);
+      gameRef.current?.syncRemotePlayers(arr, room.id || '');
     });
-    socket.on('player_moved', (data) => {
-      gameRef.current?.handleRemoteMoved(data);
+    room.on('player_moved', (data) => {
+      gameRef.current?.handleRemoteMoved(data as Partial<PlayerData> & { id: string });
     });
-    socket.on('player_emote', ({ id, emote, sender }) => {
+    room.on('player_emote', (raw) => {
+      const { id, emote, sender } = raw as { id: string; emote: string; sender?: string };
       gameRef.current?.handleRemoteEmote(id, emote);
       setChatMessages((prev) => [
         ...prev.slice(-49),
@@ -317,33 +353,45 @@ function MainGame() {
         },
       ]);
     });
-    socket.on('chat_message', (msg: ChatMessage) => {
-      setChatMessages((prev) => [...prev.slice(-49), msg]);
+    room.on('chat_message', (msg) => {
+      setChatMessages((prev) => [...prev.slice(-49), msg as ChatMessage]);
     });
-    socket.on('pingpong_update', (pp: PingPongState) => {
-      setPingPong(pp);
-      gameRef.current?.syncPingPongFromServer(pp);
+    room.on('pingpong_update', (pp) => {
+      const state = pp as PingPongState;
+      setPingPong(state);
+      gameRef.current?.syncPingPongFromServer(state);
     });
-    socket.on('chess_update', (ch: ChessState) => {
-      setChess(ch);
-      gameRef.current?.syncChessFromServer(ch);
+    room.on('chess_update', (ch) => {
+      const state = ch as ChessState;
+      setChess(state);
+      gameRef.current?.syncChessFromServer(state);
       soundFX.playChessClack();
     });
-    socket.on('note_played', ({ barIndex, freq }) => {
+    room.on('note_played', (raw) => {
+      const { barIndex, freq } = raw as { barIndex: number; freq: number };
       gameRef.current?.playRemoteNote(barIndex, freq);
     });
-    socket.on('tag_update', ({ itId, itName }) => {
+    room.on('tag_update', (raw) => {
+      const { itId, itName } = raw as { itId?: string | null; itName?: string | null };
       gameRef.current?.syncTagFromServer(itId ?? null, itName ?? null);
     });
-    socket.on('fruit_received', ({ from, coins: bonus }) => {
+    room.on('voice_peer_state', (raw) => {
+      const { id, voiceChannel: ch, speaking } = raw as { id: string; voiceChannel?: VoiceChannel; speaking?: boolean };
+      setPlayers((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, voiceChannel: ch ?? p.voiceChannel, speaking: speaking ?? p.speaking } : p)),
+      );
+    });
+    room.on('fruit_received', (raw) => {
+      const { from, coins: bonus } = raw as { from: string; coins?: number };
       soundFX.playFruit();
       setCoins((c) => c + (bonus || 15));
       showToast(`${from} compartió una fruta contigo (+${bonus || 15} monedas).`);
     });
 
     return () => {
+      unsubStatus();
       voice.dispose();
-      socket.disconnect();
+      room.disconnect();
     };
   }, [showToast]);
 
@@ -591,6 +639,7 @@ function MainGame() {
         <>
           <GameHUD
             roomId={roomId}
+            roomStatusLabel={roomStatusLabel}
             rooms={rooms}
             players={players}
             biome={biome}
@@ -650,7 +699,18 @@ function MainGame() {
                   biome,
                 },
               });
-              showToast(`Conectado a sala ${rId}`);
+              showToast(`Conectando a sala ${rId} (máx. ${MAX_ROOM_PLAYERS})...`);
+            }}
+            onCopyInvite={() => {
+              const link = buildInviteUrl(roomId);
+              if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(link).then(
+                  () => showToast(`Enlace copiado para la sala ${roomId}`),
+                  () => showToast(`Comparte el código de sala: ${roomId}`),
+                );
+              } else {
+                showToast(`Comparte el código de sala: ${roomId}`);
+              }
             }}
             onAddFriend={handleAddFriend}
             onRemoveFriend={handleRemoveFriend}

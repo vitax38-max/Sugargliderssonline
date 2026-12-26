@@ -19,9 +19,17 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   loadingAuth,
   authError,
 }) => {
+  const invitedCode = (() => {
+    try {
+      const s = new URLSearchParams(window.location.search).get('sala');
+      return s ? s.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16) : '';
+    } catch {
+      return '';
+    }
+  })();
   const [name, setName] = useState(defaultName);
-  const [roomCode, setRoomCode] = useState('BOSQUE-1');
-  const [showRoom, setShowRoom] = useState(false);
+  const [roomCode, setRoomCode] = useState(invitedCode || 'BOSQUE-1');
+  const [showRoom, setShowRoom] = useState(Boolean(invitedCode));
 
   useEffect(() => {
     setName(defaultName);
@@ -136,6 +144,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 placeholder="BOSQUE-1"
                 className="w-full rounded-lg bg-[#15241b]/90 border border-[#ebe0c8]/30 px-3.5 py-2 text-sm font-mono uppercase text-[#f6efe4]"
               />
+              {invitedCode && (
+                <p className="text-[11px] text-[#f4c15d] mt-1">
+                  Enlace de invitación detectado: entrarás a la sala {roomCode} (máx. 5 jugadores).
+                </p>
+              )}
             </div>
           )}
 
